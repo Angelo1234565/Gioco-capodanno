@@ -1,0 +1,2460 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>🔪 Rapimento a Ravenna</title>
+    <script src="https://www.gstatic.com/firebasejs/9.0.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.0.0/firebase-database-compat.js"></script>
+    <style>
+        /* RESET & BASE */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: #0a0a0a;
+            color: #fff;
+            height: 100vh;
+            overflow: hidden;
+            position: relative;
+            touch-action: pan-y;
+        }
+        
+        /* SCREEN MANAGER */
+        .screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            padding: 20px;
+            display: none;
+            flex-direction: column;
+            background: #0a0a0a;
+            transition: transform 0.3s ease;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+        
+        .screen.active {
+            display: flex;
+            animation: fadeIn 0.3s ease;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        
+        /* SCREEN 1: SELEZIONE STANZA */
+        .room-selection {
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            gap: 30px;
+            padding: 30px 20px;
+        }
+        
+        .logo {
+            font-size: 2.8rem;
+            margin-bottom: 10px;
+            text-shadow: 0 0 20px rgba(255, 68, 68, 0.5);
+        }
+        
+        .game-title {
+            font-size: 1.8rem;
+            font-weight: 800;
+            color: #fff;
+            margin-bottom: 5px;
+        }
+        
+        .game-subtitle {
+            color: #aaa;
+            font-size: 1rem;
+            margin-bottom: 30px;
+        }
+        
+        .room-buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            width: 100%;
+            max-width: 300px;
+        }
+        
+        .room-btn {
+            padding: 20px;
+            border-radius: 15px;
+            font-size: 1.2rem;
+            font-weight: 700;
+            border: none;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.3);
+            -webkit-user-select: none;
+            user-select: none;
+            -webkit-touch-callout: none;
+            touch-action: manipulation;
+            position: relative;
+        }
+        
+        .room-btn:active {
+            transform: scale(0.98);
+            opacity: 0.9;
+        }
+        
+        .room-btn.room1 {
+            background: linear-gradient(135deg, #ff4444, #cc0000);
+            color: white;
+        }
+        
+        .room-btn.room2 {
+            background: linear-gradient(135deg, #4488ff, #0044cc);
+            color: white;
+        }
+        
+        .room-btn.room3 {
+            background: linear-gradient(135deg, #ffaa00, #cc8800);
+            color: white;
+        }
+        
+        /* SCREEN 3: GAME INTERFACE */
+        .game-interface {
+            padding: 0;
+            gap: 0;
+        }
+        
+        /* Header */
+        .game-header {
+            background: linear-gradient(135deg, #111, #222);
+            padding: 20px;
+            border-bottom: 2px solid;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.5);
+        }
+        
+        .room1 .game-header { border-color: #ff4444; }
+        .room2 .game-header { border-color: #4488ff; }
+        .room3 .game-header { border-color: #ffaa00; }
+        
+        .room-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        
+        .room-name {
+            font-size: 1.3rem;
+            font-weight: 800;
+        }
+        
+        .room1 .room-name { color: #ff4444; }
+        .room2 .room-name { color: #4488ff; }
+        .room3 .room-name { color: #ffaa00; }
+        
+        .room-status {
+            font-size: 0.9rem;
+            color: #00ff00;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #00ff00;
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.3; }
+            100% { opacity: 1; }
+        }
+        
+        .character-display {
+            text-align: center;
+            margin-top: 10px;
+            font-size: 0.9rem;
+            color: #ccc;
+        }
+        
+        /* Progress Bar */
+        .progress-section {
+            background: #111;
+            padding: 15px 20px;
+            border-bottom: 1px solid #222;
+        }
+        
+        .progress-info {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 0.9rem;
+        }
+        
+        .progress-bar {
+            height: 8px;
+            background: #222;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            border-radius: 4px;
+            transition: width 0.5s ease;
+        }
+        
+        .room1 .progress-fill { background: linear-gradient(90deg, #ff4444, #ff8888); }
+        .room2 .progress-fill { background: linear-gradient(90deg, #4488ff, #8888ff); }
+        .room3 .progress-fill { background: linear-gradient(90deg, #ffaa00, #ffcc88); }
+        
+        /* Chat */
+        .chat-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            background: #0a0a0a;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            -webkit-overflow-scrolling: touch;
+        }
+        
+        .message {
+            padding: 15px;
+            border-radius: 12px;
+            max-width: 85%;
+            word-wrap: break-word;
+            animation: slideIn 0.3s ease;
+            border-left: 4px solid;
+        }
+        
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .message.master {
+            background: rgba(0, 100, 0, 0.2);
+            border-left-color: #00ff00;
+            align-self: flex-start;
+        }
+        
+        .message.team {
+            background: rgba(100, 0, 0, 0.2);
+            border-left-color: #ff4444;
+            align-self: flex-end;
+        }
+        
+        .message.system {
+            background: rgba(100, 100, 0, 0.2);
+            border-left-color: #ffff00;
+            align-self: center;
+            text-align: center;
+            max-width: 90%;
+        }
+        
+        .message-header {
+            font-weight: 700;
+            font-size: 0.85rem;
+            margin-bottom: 5px;
+            display: flex;
+            justify-content: space-between;
+        }
+        
+        .message-time {
+            font-size: 0.7rem;
+            color: #888;
+        }
+        
+        /* Input Area */
+        .input-area {
+            background: #111;
+            padding: 15px;
+            border-top: 2px solid;
+            position: sticky;
+            bottom: 0;
+            z-index: 100;
+            box-shadow: 0 -5px 15px rgba(0,0,0,0.5);
+        }
+        
+        .room1 .input-area { border-color: #ff4444; }
+        .room2 .input-area { border-color: #4488ff; }
+        .room3 .input-area { border-color: #ffaa00; }
+        
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        
+        .chat-input {
+            background: #222;
+            border: 2px solid #333;
+            border-radius: 10px;
+            padding: 15px;
+            color: white;
+            font-size: 1rem;
+            min-height: 60px;
+            resize: none;
+            font-family: inherit;
+        }
+        
+        .code-input {
+            background: #222;
+            border: 2px solid #00ff00;
+            border-radius: 10px;
+            padding: 12px;
+            color: white;
+            font-size: 1rem;
+            text-align: center;
+            font-weight: bold;
+        }
+        
+        .action-buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+        
+        .game-btn {
+            padding: 16px;
+            border-radius: 10px;
+            font-weight: 700;
+            border: none;
+            cursor: pointer;
+            font-size: 1rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: all 0.2s;
+            -webkit-user-select: none;
+            user-select: none;
+            touch-action: manipulation;
+        }
+        
+        .game-btn:active {
+            transform: scale(0.95);
+        }
+        
+        .btn-send {
+            background: linear-gradient(135deg, #ff4444, #cc0000);
+            color: white;
+        }
+        
+        .btn-help {
+            background: #333;
+            color: white;
+            border: 1px solid #444;
+        }
+        
+        /* MODAL VOTAZIONE - A SCHERMO INTERO */
+        .voting-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.95);
+            z-index: 10000;
+            display: none;
+            flex-direction: column;
+            animation: fadeIn 0.5s;
+        }
+        
+        .voting-modal.active {
+            display: flex;
+        }
+        
+        .voting-modal-content {
+            background: linear-gradient(135deg, #000, #8b0000);
+            width: 100%;
+            height: 100%;
+            border: 3px solid #ff4444;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .voting-header-alert {
+            background: linear-gradient(135deg, #ff0000, #8b0000, #440000);
+            padding: 25px;
+            text-align: center;
+            border-bottom: 5px solid #ffaa00;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .voting-header-alert::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: linear-gradient(
+                45deg,
+                transparent 30%,
+                rgba(255, 255, 0, 0.1) 50%,
+                transparent 70%
+            );
+            animation: shine 3s infinite;
+        }
+        
+        @keyframes shine {
+            0% { transform: translateX(-100%) translateY(-100%) rotate(45deg); }
+            100% { transform: translateX(100%) translateY(100%) rotate(45deg); }
+        }
+        
+        .voting-alert-icon {
+            font-size: 4rem;
+            margin-bottom: 15px;
+            animation: pulse 1.5s infinite, bounce 2s infinite;
+        }
+        
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+        
+        .voting-alert-title {
+            font-size: 2rem;
+            font-weight: 900;
+            color: white;
+            text-shadow: 
+                0 0 10px rgba(255, 255, 0, 0.8),
+                0 0 20px rgba(255, 255, 0, 0.6),
+                0 0 30px rgba(255, 255, 0, 0.4);
+            margin-bottom: 15px;
+            animation: glow 2s infinite alternate;
+        }
+        
+        @keyframes glow {
+            from { text-shadow: 0 0 10px rgba(255, 255, 0, 0.8); }
+            to { text-shadow: 0 0 20px rgba(255, 255, 0, 1), 0 0 30px rgba(255, 255, 0, 0.8); }
+        }
+        
+        .voting-alert-subtitle {
+            font-size: 1.2rem;
+            color: #ffcc00;
+            margin-bottom: 20px;
+            font-weight: 600;
+        }
+        
+        .voting-timer-large {
+            font-size: 3.5rem;
+            font-weight: 900;
+            font-family: 'Courier New', monospace;
+            color: #00ff00;
+            text-align: center;
+            margin: 20px 0;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 15px;
+            border-radius: 10px;
+            border: 2px solid #00ff00;
+        }
+        
+        /* CHAT GLOBALE - A SCHERMO INTERO */
+        .global-chat-container {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            background: rgba(0, 0, 0, 0.9);
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        
+        .global-message {
+            padding: 12px 15px;
+            border-radius: 10px;
+            max-width: 85%;
+            animation: slideIn 0.3s;
+            border-left: 4px solid;
+        }
+        
+        .global-message.you {
+            background: rgba(255, 68, 68, 0.2);
+            border-left-color: #ff4444;
+            align-self: flex-end;
+        }
+        
+        .global-message.other {
+            background: rgba(68, 136, 255, 0.2);
+            border-left-color: #4488ff;
+            align-self: flex-start;
+        }
+        
+        .global-message.master {
+            background: rgba(0, 255, 0, 0.1);
+            border-left-color: #00ff00;
+            align-self: center;
+            width: 90%;
+        }
+        
+        .global-chat-input-area {
+            padding: 15px;
+            background: rgba(0, 0, 0, 0.95);
+            border-top: 2px solid #444;
+            display: flex;
+            gap: 10px;
+        }
+        
+        .global-chat-input {
+            flex: 1;
+            background: #222;
+            border: 2px solid #444;
+            border-radius: 10px;
+            padding: 15px;
+            color: white;
+            font-size: 1rem;
+        }
+        
+        /* VOTING CHARACTERS */
+        .voting-characters-container {
+            flex: 1;
+            padding: 20px;
+            display: none;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+        
+        .voting-characters-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+        }
+        
+        .voting-character-card {
+            background: rgba(26, 26, 26, 0.8);
+            border-radius: 12px;
+            padding: 15px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            border: 2px solid transparent;
+            min-height: 140px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            -webkit-user-select: none;
+            user-select: none;
+            touch-action: manipulation;
+        }
+        
+        .voting-character-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 20px rgba(255, 68, 68, 0.3);
+        }
+        
+        .voting-character-card.selected {
+            border-color: #ff4444;
+            background: rgba(139, 0, 0, 0.5);
+            box-shadow: 0 0 20px rgba(255, 68, 68, 0.5);
+        }
+
+        .voting-character-card.eliminated {
+            opacity: 0.5;
+            filter: grayscale(1);
+            cursor: not-allowed;
+            pointer-events: none;
+            text-decoration: line-through;
+            border-color: #666;
+        }
+        
+        .voting-character-avatar {
+            font-size: 2rem;
+            margin-bottom: 10px;
+        }
+        
+        .voting-character-name {
+            font-weight: 700;
+            font-size: 1rem;
+        }
+        
+        /* VOTING BUTTON */
+        .voting-submit-btn {
+            background: linear-gradient(135deg, #8b0000, #ff4444);
+            color: white;
+            padding: 18px;
+            border-radius: 10px;
+            font-weight: 900;
+            border: none;
+            font-size: 1.2rem;
+            cursor: pointer;
+            margin: 20px;
+            text-align: center;
+            transition: all 0.3s;
+            -webkit-user-select: none;
+            user-select: none;
+            touch-action: manipulation;
+        }
+        
+        .voting-submit-btn:hover:not(:disabled) {
+            transform: scale(1.05);
+            box-shadow: 0 0 20px rgba(255, 68, 68, 0.7);
+        }
+        
+        .voting-submit-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        /* RESULT SCREEN - MODIFICHE PER PAREGGIO */
+        .result-screen {
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            gap: 30px;
+            padding: 30px 20px;
+            display: none;
+        }
+
+        .result-screen.active {
+            display: flex;
+        }
+
+        .result-icon {
+            font-size: 5rem;
+            animation: pulse 2s infinite;
+        }
+
+        .result-title {
+            font-size: 2rem;
+            font-weight: 900;
+            color: #ff4444;
+        }
+
+        .result-character {
+            font-size: 1.5rem;
+            color: #fff;
+            background: rgba(255, 68, 68, 0.2);
+            padding: 20px;
+            border-radius: 15px;
+            border: 2px solid #ff4444;
+            width: 100%;
+            max-width: 400px;
+        }
+
+        .result-votes {
+            font-size: 1.2rem;
+            color: #ffaa00;
+        }
+
+        .result-message {
+            color: #aaa;
+            font-size: 1rem;
+            max-width: 500px;
+            line-height: 1.5;
+        }
+        
+        /* STILI PAREGGIO - AGGIUNTI QUI */
+        .result-screen.tie {
+            background: linear-gradient(135deg, #0a0a0a, #332200);
+        }
+
+        .result-screen.tie .result-icon {
+            font-size: 6rem;
+            color: #ffaa00;
+            animation: pulse 2s infinite;
+            filter: drop-shadow(0 0 20px rgba(255, 170, 0, 0.7));
+            text-shadow: 0 0 30px rgba(255, 170, 0, 0.5);
+        }
+
+        .result-screen.tie .result-title {
+            color: #ffaa00;
+            text-shadow: 0 0 15px rgba(255, 170, 0, 0.7);
+        }
+
+        .result-screen.tie .result-character {
+            background: rgba(255, 170, 0, 0.2);
+            border: 2px solid #ffaa00;
+            color: #ffcc00;
+            box-shadow: 0 0 20px rgba(255, 170, 0, 0.3);
+            text-shadow: 0 0 10px rgba(255, 170, 0, 0.3);
+        }
+
+        .result-screen.tie .result-votes {
+            color: #ffcc00;
+            font-weight: bold;
+            text-shadow: 0 0 10px rgba(255, 204, 0, 0.3);
+        }
+
+        .result-screen.tie .result-message {
+            color: #ffdd88;
+            font-size: 1.1rem;
+        }
+        
+        /* Stile per eliminazione normale */
+        .result-screen.eliminated {
+            background: linear-gradient(135deg, #0a0a0a, #330000);
+        }
+
+        .result-screen.eliminated .result-icon {
+            color: #ff4444;
+            text-shadow: 0 0 20px rgba(255, 68, 68, 0.5);
+        }
+
+        .result-screen.eliminated .result-title {
+            color: #ff4444;
+            text-shadow: 0 0 15px rgba(255, 68, 68, 0.5);
+        }
+
+        .result-screen.eliminated .result-character {
+            background: rgba(255, 68, 68, 0.2);
+            border-color: #ff4444;
+            color: #fff;
+            box-shadow: 0 0 20px rgba(255, 68, 68, 0.3);
+            text-shadow: 0 0 10px rgba(255, 68, 68, 0.3);
+        }
+
+        .result-screen.eliminated .result-votes {
+            color: #ff8888;
+            text-shadow: 0 0 10px rgba(255, 136, 136, 0.3);
+        }
+
+        .result-screen.eliminated .result-message {
+            color: #ffaaaa;
+        }
+        
+        /* NOTIFICATIONS */
+        .notification {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            right: 20px;
+            background: linear-gradient(135deg, #ff4444, #8b0000);
+            color: white;
+            padding: 20px;
+            border-radius: 15px;
+            z-index: 1000;
+            box-shadow: 0 10px 30px rgba(255,0,0,0.3);
+            display: none;
+            align-items: center;
+            gap: 15px;
+            animation: slideDown 0.3s ease;
+        }
+        
+        @keyframes slideDown {
+            from { transform: translateY(-100%); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        
+        .notification.show {
+            display: flex;
+        }
+        
+        .notification-icon {
+            font-size: 2rem;
+        }
+        
+        .notification-content {
+            flex: 1;
+        }
+        
+        .notification-title {
+            font-weight: 700;
+            font-size: 1.1rem;
+            margin-bottom: 5px;
+        }
+        
+        .notification-message {
+            font-size: 0.9rem;
+            opacity: 0.9;
+        }
+        
+        /* UTILITY */
+        .hidden {
+            display: none !important;
+        }
+        
+        /* TIMER DISCUSSIONE - PICCOLO E IN ALTO A DESTRA */
+        .discussion-timer {
+            position: fixed;
+            top: 15px;
+            right: 15px;
+            background: linear-gradient(135deg, #8b0000, #440000);
+            color: #ffaa00;
+            font-size: 0.9rem;
+            font-weight: bold;
+            font-family: 'Courier New', monospace;
+            text-align: center;
+            padding: 8px 12px;
+            z-index: 10001;
+            box-shadow: 0 4px 12px rgba(255, 0, 0, 0.4);
+            border-radius: 8px;
+            border: 1px solid #ffaa00;
+            animation: pulse-red 2s infinite;
+            min-width: 70px;
+        }
+
+        @keyframes pulse-red {
+            0% { 
+                background: linear-gradient(135deg, #8b0000, #440000);
+                box-shadow: 0 4px 12px rgba(255, 0, 0, 0.4);
+            }
+            50% { 
+                background: linear-gradient(135deg, #cc0000, #660000);
+                box-shadow: 0 4px 15px rgba(255, 0, 0, 0.6);
+            }
+            100% { 
+                background: linear-gradient(135deg, #8b0000, #440000);
+                box-shadow: 0 4px 12px rgba(255, 0, 0, 0.4);
+            }
+        }
+        
+        /* RESPONSIVE DESIGN PER MOBILE */
+        @media (max-width: 480px) {
+            /* Layout generale */
+            .room-selection {
+                padding: 20px 15px;
+                gap: 20px;
+            }
+            
+            .logo {
+                font-size: 2.2rem;
+            }
+            
+            .game-title {
+                font-size: 1.5rem;
+            }
+            
+            .room-buttons {
+                max-width: 100%;
+            }
+            
+            .room-btn {
+                padding: 18px;
+                font-size: 1.1rem;
+            }
+            
+            /* Game Interface - Header */
+            .game-header {
+                padding: 15px;
+            }
+            
+            .room-name {
+                font-size: 1.1rem;
+            }
+            
+            .character-display {
+                font-size: 0.8rem;
+            }
+            
+            /* Progress Section */
+            .progress-section {
+                padding: 12px 15px;
+            }
+            
+            .progress-info {
+                font-size: 0.85rem;
+            }
+            
+            /* Chat */
+            .chat-container {
+                padding: 15px;
+            }
+            
+            .message {
+                padding: 12px;
+                max-width: 90%;
+            }
+            
+            .message-header {
+                font-size: 0.8rem;
+            }
+            
+            /* Input Area - MOBILE OPTIMIZED */
+            .input-area {
+                padding: 12px 10px;
+                border-top-width: 1px;
+            }
+            
+            .chat-input {
+                padding: 12px;
+                font-size: 0.95rem;
+                min-height: 50px;
+            }
+            
+            .code-input {
+                padding: 10px;
+                font-size: 0.95rem;
+            }
+            
+            /* BOTTONI AZIONE - CORREZIONE PER MOBILE */
+            .action-buttons {
+                display: flex;
+                flex-direction: row;
+                gap: 8px;
+                width: 100%;
+                padding: 0 2px;
+            }
+            
+            .game-btn {
+                flex: 1;
+                min-width: 0;
+                padding: 14px 6px;
+                font-size: 0.85rem;
+                gap: 4px;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+            
+            .game-btn span {
+                font-size: 0.9rem;
+                min-width: 20px;
+            }
+            
+            /* Voting modal mobile */
+            .voting-modal-content {
+                width: 100%;
+                height: 100%;
+                border: none;
+            }
+            
+            .voting-alert-icon {
+                font-size: 3rem;
+            }
+            
+            .voting-alert-title {
+                font-size: 1.5rem;
+            }
+            
+            .voting-alert-subtitle {
+                font-size: 1rem;
+            }
+            
+            .voting-timer-large {
+                font-size: 2.5rem;
+                padding: 12px;
+                margin: 15px 0;
+            }
+            
+            /* Voting characters grid */
+            .voting-characters-grid {
+                grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+                gap: 10px;
+            }
+            
+            .voting-character-card {
+                min-height: 110px;
+                padding: 10px;
+            }
+            
+            .voting-character-avatar {
+                font-size: 1.5rem;
+            }
+            
+            .voting-character-name {
+                font-size: 0.9rem;
+            }
+            
+            .voting-submit-btn {
+                padding: 16px;
+                font-size: 1rem;
+                margin: 15px 10px;
+            }
+            
+            /* Global chat */
+            .global-chat-container {
+                padding: 15px;
+            }
+            
+            .global-message {
+                padding: 10px;
+            }
+            
+            .global-chat-input-area {
+                padding: 12px;
+            }
+            
+            .global-chat-input {
+                padding: 12px;
+                font-size: 0.95rem;
+            }
+            
+            /* Timer discussione */
+            .discussion-timer {
+                font-size: 0.8rem;
+                padding: 6px 10px;
+                top: 10px;
+                right: 10px;
+                min-width: 60px;
+            }
+            
+            /* Notification */
+            .notification {
+                padding: 15px;
+                left: 10px;
+                right: 10px;
+            }
+            
+            .notification-icon {
+                font-size: 1.5rem;
+            }
+            
+            .notification-title {
+                font-size: 1rem;
+            }
+            
+            .notification-message {
+                font-size: 0.85rem;
+            }
+            
+            /* Result screen - MOBILE PAREGGIO */
+            .result-screen.tie .result-icon {
+                font-size: 4rem;
+            }
+            
+            .result-screen.tie .result-title {
+                font-size: 1.5rem;
+            }
+            
+            .result-screen.tie .result-character {
+                font-size: 1.2rem;
+                padding: 15px;
+                margin: 0 10px;
+            }
+            
+            .result-screen.tie .result-votes {
+                font-size: 1rem;
+            }
+            
+            .result-screen.tie .result-message {
+                font-size: 0.9rem;
+                padding: 0 15px;
+            }
+            
+            /* Result screen - MOBILE ELIMINAZIONE */
+            .result-screen.eliminated .result-icon {
+                font-size: 4rem;
+            }
+            
+            .result-screen.eliminated .result-title {
+                font-size: 1.5rem;
+            }
+            
+            .result-screen.eliminated .result-character {
+                font-size: 1.2rem;
+                padding: 15px;
+                margin: 0 10px;
+            }
+            
+            .result-screen.eliminated .result-votes {
+                font-size: 1rem;
+            }
+            
+            .result-screen.eliminated .result-message {
+                font-size: 0.9rem;
+                padding: 0 15px;
+            }
+        }
+        
+        /* Per schermi molto piccoli (iPhone SE, ecc.) */
+        @media (max-width: 375px) {
+            .game-btn {
+                font-size: 0.8rem;
+                padding: 12px 4px;
+            }
+            
+            .game-btn span {
+                font-size: 0.85rem;
+            }
+            
+            .room-btn {
+                padding: 16px;
+                font-size: 1rem;
+            }
+            
+            .voting-characters-grid {
+                grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+            }
+            
+            .voting-character-card {
+                min-height: 100px;
+                padding: 8px;
+            }
+            
+            .input-area {
+                padding: 10px 8px;
+            }
+            
+            .action-buttons {
+                gap: 6px;
+            }
+            
+            .discussion-timer {
+                font-size: 0.75rem;
+                padding: 5px 8px;
+                top: 8px;
+                right: 8px;
+                min-width: 55px;
+            }
+        }
+        
+        /* Per schermi alti ma stretti */
+        @media (max-height: 700px) {
+            .room-selection {
+                padding: 20px;
+                gap: 20px;
+            }
+            
+            .logo {
+                font-size: 2.2rem;
+            }
+            
+            .chat-container {
+                padding-bottom: 80px; /* Spazio per input area */
+            }
+        }
+        
+        /* Landscape mode */
+        @media (max-height: 500px) and (orientation: landscape) {
+            .room-selection {
+                flex-direction: row;
+                justify-content: space-around;
+            }
+            
+            .room-buttons {
+                flex-direction: row;
+                max-width: 90%;
+            }
+            
+            .room-btn {
+                flex: 1;
+                padding: 15px;
+            }
+            
+            .input-area {
+                position: relative;
+            }
+            
+            .chat-container {
+                max-height: 60vh;
+            }
+            
+            .game-btn {
+                padding: 10px 6px;
+                font-size: 0.8rem;
+            }
+        }
+        
+        /* Mobile landscape specific */
+        @media (max-height: 450px) and (orientation: landscape) {
+            .input-area {
+                padding: 8px 10px;
+            }
+            
+            .chat-input {
+                min-height: 40px;
+                padding: 8px;
+            }
+            
+            .code-input {
+                padding: 8px;
+            }
+            
+            .game-btn {
+                padding: 10px 4px;
+                font-size: 0.75rem;
+            }
+            
+            .action-buttons {
+                gap: 5px;
+            }
+        }
+    </style>
+</head>
+<body>
+     <!-- NOTIFICATION -->
+    <div class="notification" id="notification">
+        <div class="notification-icon" id="notificationIcon">🔔</div>
+        <div class="notification-content">
+            <div class="notification-title" id="notificationTitle">Notifica</div>
+            <div class="notification-message" id="notificationMessage"></div>
+        </div>
+    </div>
+    
+    <!-- TIMER DISCUSSIONE -->
+    <div class="discussion-timer" id="discussionTimer" style="display: none;">
+        ⏳ <span id="discussionTime">04:00</span>
+    </div>
+
+    <!-- MODAL VOTAZIONE - A SCHERMO INTERO -->
+    <div class="voting-modal" id="votingModal">
+        <div class="voting-modal-content">
+            <!-- FASE 1: ALERT -->
+            <div class="voting-header-alert" id="votingAlert">
+                <div class="voting-alert-icon">⚠️</div>
+                <div class="voting-alert-title">VOTAZIONE IN CORSO</div>
+                <div class="voting-alert-subtitle">Decidi chi eliminare!</div>
+                <div class="voting-timer-large" id="votingTimerLarge">10:00</div>
+            </div>
+            
+            <!-- FASE 2: CHAT GLOBALE -->
+            <div class="global-chat-container" id="globalChatContainer" style="display: none;">
+                <div id="globalMessages">
+                    <!-- Messaggi chat globale -->
+                </div>
+            </div>
+            
+            <!-- INPUT CHAT GLOBALE -->
+            <div class="global-chat-input-area" id="globalChatInputArea" style="display: none;">
+                <input type="text" class="global-chat-input" id="globalChatInput" placeholder="Scrivi nella chat globale...">
+                <button class="game-btn btn-send" onclick="sendGlobalMessage()" style="padding: 0 15px; font-size: 0.9rem;">INVIA</button>
+            </div>
+            
+            <!-- FASE 3: SELEZIONE PERSONAGGI -->
+            <div class="voting-characters-container" id="votingCharactersContainer" style="display: none;">
+                <div style="text-align: center; color: #ffaa00; font-size: 1.5rem; margin: 15px 0;">
+                    VOTA CHI ELIMINARE
+                </div>
+                <div class="voting-characters-grid" id="votingCharactersGrid">
+                    <!-- Personaggi caricati dinamicamente -->
+                </div>
+                <button class="voting-submit-btn" id="voteSubmitBtn" onclick="submitVote()" disabled>
+                    🗳️ CONFERMA VOTO
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- SCREEN 1: SELEZIONE STANZA -->
+    <div class="screen room-selection active" id="screen1">
+        <div class="logo">🔪</div>
+        <div class="game-title">RAPIMENTO A RAVENNA</div>
+        <div class="game-subtitle">Escape Room Interattiva</div>
+        
+        <div class="room-buttons">
+            <button class="room-btn room1" data-room="1">
+                <span>🔴</span>
+                STANZA 1
+            </button>
+            <button class="room-btn room2" data-room="2">
+                <span>🔵</span>
+                STANZA 2
+            </button>
+            <button class="room-btn room3" data-room="3">
+                <span>🟡</span>
+                STANZA 3
+            </button>
+        </div>
+        
+        <div style="margin-top: 30px; color: #666; font-size: 0.9rem;">
+            Ogni stanza ha un cellulare condiviso tra i giocatori
+        </div>
+    </div>
+    
+    <!-- SCREEN 2: RISULTATO ELIMINAZIONE -->
+    <div class="screen result-screen" id="screen2">
+        <div class="result-icon">💀</div>
+        <div class="result-title">PERSONAGGIO ELIMINATO</div>
+        <div class="result-character" id="resultCharacter">Caricamento...</div>
+        <div class="result-votes" id="resultVotes">0 voti</div>
+        <div class="result-message" id="resultMessage">
+            Il personaggio è stato eliminato dalla votazione.
+        </div>
+    </div>
+    
+    <!-- SCREEN 3: GAME INTERFACE -->
+    <div class="screen game-interface" id="screen3">
+        <!-- Header -->
+        <div class="game-header" id="gameHeader">
+            <div class="room-info">
+                <div class="room-name" id="roomName">STANZA</div>
+                <div class="room-status">
+                    <div class="status-dot"></div>
+                    <span>Online</span>
+                </div>
+            </div>
+            <div class="character-display" id="characterDisplay">
+                Cellulare di squadra: <span id="currentCharacter">Caricamento...</span>
+            </div>
+        </div>
+        
+        <!-- Progress -->
+        <div class="progress-section">
+            <div class="progress-info">
+                <span>🔓 Codici trovati:</span>
+                <span id="progressText">0/4</span>
+            </div>
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressBar" style="width: 0%"></div>
+            </div>
+            <div style="display: flex; justify-content: space-between; margin-top: 8px; font-size: 0.8rem; color: #888;">
+                <span>⏱️ <span id="timer">60:00</span></span>
+                <span>👥 <span id="playerCount">0/3</span></span>
+            </div>
+        </div>
+        
+        <!-- Chat -->
+        <div class="chat-container" id="chatContainer">
+            <div class="message master">
+                <div class="message-header">
+                    <span>👑 GAME MASTER</span>
+                    <span class="message-time">Inizio</span>
+                </div>
+                Benvenuti nella vostra stanza! Cercate indizi, risolvete enigmi e collabora con il tuo compagno di squadra per scoprire la verità.
+            </div>
+        </div>
+        
+        <!-- Input Area -->
+        <div class="input-area">
+            <div class="input-group">
+                <textarea class="chat-input" id="chatInput" placeholder="Scrivi al Game Master..."></textarea>
+                <input type="text" class="code-input" id="codeInput" placeholder="🔐 INSERIRE CODICE/PAROLA TROVATA">
+                <div class="action-buttons">
+                    <button class="game-btn btn-send" onclick="sendMessage()">
+                        <span>📤</span>
+                        INVIA
+                    </button>
+                    <button class="game-btn btn-help" onclick="requestHint()">
+                        <span>💡</span>
+                        AIUTO
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ================= CONFIGURAZIONE FIREBASE =================
+        const firebaseConfig = {
+            apiKey: "AIzaSyBEecNPUjeLzprHOCHBExFIv8kd8DlxqEk",
+            authDomain: "assassino-a-ravenna.firebaseapp.com",
+            databaseURL: "https://assassino-a-ravenna-default-rtdb.europe-west1.firebasedatabase.app",
+            projectId: "assassino-a-ravenna",
+            storageBucket: "assassino-a-ravenna.firebasestorage.app",
+            messagingSenderId: "281756316298",
+            appId: "1:281756316298:web:0e22fe8f8f875ff44cb373",
+            measurementId: "G-8Q8JFR487X"
+        };
+        
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+        
+        // ================= VARIABILI GLOBALI =================
+        let currentRoom = null;
+        let currentPlayerName = '';
+        let gameTime = 60 * 60;
+        let roomColor = '#ff4444';
+        
+        // Sistema codici - SISTEMI DIVERSI PER OGNI STANZA
+        let solvedCodes = 0;
+        let validatedCodes = []; // Tiene traccia dei codici già validati
+        
+        // ================= CODICI CORRETTI (UGUALI ALL'ALTRO FILE) =================
+        
+        // STANZA 1 - I TRE FRATELLI (CON SEQUENZA)
+        const validCodesStanza1 = [
+            '215',     // Primo codice
+            '781',     // Secondo codice
+            '203',      // Terzo codice
+            'FINESTRA'  // Quarto codice
+        ];
+        
+        // STANZA 2 - MOTOCICLISTA & INFERMIERE (CON SEQUENZA) - 5 CODICI
+        const validCodesStanza2 = [
+            'BIRRA',    // Primo codice
+            'DOSE',     // Secondo codice
+            '240',       // Terzo codice
+            '216',      // Quarto codice
+            'LUCE'      // Quinto codice
+        ];
+        
+        // STANZA 3 - AMANTE & FIDUCIARIO (CON SEQUENZA OBBLIGATORIA)
+        const validCodesStanza3 = [
+            'NOTTE',                   // Primo codice
+            '653',                     // Secondo codice
+            '896',                     // Terzo codice
+            'SCRIVI AL GAME MASTER'    // Quarto codice
+        ];
+        
+        // Sistema votazione
+        let votingActive = false;
+        let votingTime = 10;
+        let votingInterval;
+        let selectedVote = null;
+        let votingPhase = 'alert';
+        let globalChatMessages = [];
+        let eliminatedCharacters = [];
+        let hasVoted = false;
+        
+        // Personaggi del gioco
+        let allCharacters = [
+            { id: 'fratello-maggiore', name: 'Fratello Maggiore', emoji: '👑', room: 1, active: true },
+            { id: 'fratello-minore', name: 'Fratello Minore', emoji: '😇', room: 1, active: true },
+            { id: 'fratellastro', name: 'Fratellastro', emoji: '😠', room: 1, active: true },
+            { id: 'motociclista', name: 'Motociclista', emoji: '🏍️', room: 2, active: true },
+            { id: 'infermiere', name: 'Infermiere', emoji: '⚕️', room: 2, active: true },
+            { id: 'amante', name: 'Amante', emoji: '💃', room: 3, active: true },
+            { id: 'fiduciario', name: 'Amministratore Fiduciario', emoji: '👔', room: 3, active: true }
+        ];
+        
+        // ================= INIZIALIZZAZIONE =================
+        document.addEventListener('DOMContentLoaded', () => {
+            // Configura event listeners per i bottoni delle stanze (FIX PER IPHONE)
+            setupRoomButtons();
+            
+            // Controlla se c'è una sessione salvata
+            const savedRoom = localStorage.getItem('escapeRoom');
+            
+            if (savedRoom) {
+                const confirmReturn = confirm("Sessione precedente trovata. Vuoi riprendere?");
+                if (confirmReturn) {
+                    loadSavedSession(savedRoom);
+                } else {
+                    clearSavedSession();
+                }
+            }
+            
+            // Inizia timer
+            setInterval(updateTimer, 1000);
+            
+            // Ascolta per votazioni
+            listenForVoting();
+            
+            // Ascolta per eliminazioni
+            listenForEliminations();
+            
+            // Carica personaggi eliminati
+            loadEliminatedCharacters();
+            
+            // Ascolta comandi di ritorno dal master
+            listenForReturnCommands();
+        });
+        
+        // ================= FIX PER IPHONE - SETUP BOTTONI =================
+        
+        function setupRoomButtons() {
+            const roomButtons = document.querySelectorAll('.room-btn');
+            
+            roomButtons.forEach(button => {
+                // Rimuovi eventuali event listeners precedenti
+                button.removeEventListener('click', handleRoomButtonClick);
+                button.removeEventListener('touchstart', handleRoomButtonClick);
+                
+                // Aggiungi event listeners sia per click che per touch
+                button.addEventListener('click', handleRoomButtonClick);
+                button.addEventListener('touchstart', handleRoomButtonClick);
+            });
+        }
+        
+        function handleRoomButtonClick(event) {
+            // Previeni comportamento default e propagazione
+            event.preventDefault();
+            event.stopPropagation();
+            
+            // Aggiungi feedback visivo immediato
+            const button = event.currentTarget;
+            button.style.opacity = '0.8';
+            
+            // Recupera il numero della stanza dal data attribute
+            const roomNumber = parseInt(button.getAttribute('data-room') || 
+                                      button.classList.contains('room1') ? 1 :
+                                      button.classList.contains('room2') ? 2 : 3);
+            
+            console.log('Selezione stanza:', roomNumber);
+            
+            // Ripristina l'opacità dopo un breve ritardo
+            setTimeout(() => {
+                button.style.opacity = '1';
+                // Esegui la selezione della stanza
+                selectRoom(roomNumber);
+            }, 200);
+        }
+        
+        // ================= GESTIONE SCREEN =================
+        
+        function goToScreen(screenNumber) {
+            console.log('Navigazione a schermo:', screenNumber);
+            
+            document.querySelectorAll('.screen').forEach(screen => {
+                screen.classList.remove('active');
+            });
+            
+            const screenElement = document.getElementById(`screen${screenNumber}`);
+            if (screenElement) {
+                screenElement.classList.add('active');
+                
+                if (screenNumber !== 4) {
+                    playSound('click');
+                }
+            }
+        }
+        
+        function selectRoom(roomNumber) {
+            console.log('Selezionata stanza:', roomNumber);
+            
+            currentRoom = roomNumber;
+            roomColor = roomNumber === 1 ? '#ff4444' : roomNumber === 2 ? '#4488ff' : '#ffaa00';
+            confirmCharacter();
+        }
+        
+        function confirmCharacter() {
+            currentPlayerName = `Squadra ${currentRoom}`;
+            
+            // Salva sessione
+            localStorage.setItem('escapeRoom', currentRoom);
+            
+            // Imposta interfaccia - NOMI NASCOSTI
+            const roomNames = {
+                1: 'STANZA 1',
+                2: 'STANZA 2', 
+                3: 'STANZA 3'
+            };
+            
+            document.getElementById('roomName').textContent = roomNames[currentRoom];
+            document.getElementById('currentCharacter').textContent = currentPlayerName;
+            document.getElementById('playerCount').textContent = '?/?';
+            
+            // Applica colore
+            document.getElementById('gameHeader').style.borderColor = roomColor;
+            document.getElementById('gameHeader').style.background = `linear-gradient(135deg, #111, ${roomColor}33)`;
+            document.querySelector('.input-area').style.borderColor = roomColor;
+            
+            // Inizia gioco
+            initializeGame();
+            
+            goToScreen(3);
+            
+            setTimeout(() => {
+                showNotification(`Benvenuto Squadra ${currentRoom}!`, 'success');
+                addMessageToChat(`Sei nella ${roomNames[currentRoom]}. Cerca indizi, risolvi enigmi e collabora con il tuo compagno di squadra per scoprire la verità.`, 'system');
+            }, 500);
+        }
+        
+        function loadSavedSession(room) {
+            currentRoom = parseInt(room);
+            roomColor = currentRoom === 1 ? '#ff4440' : currentRoom === 2 ? '#4488ff' : '#ffaa00';
+            currentPlayerName = `Squadra ${currentRoom}`;
+            
+            const roomNames = {
+                1: 'STANZA 1',
+                2: 'STANZA 2',
+                3: 'STANZA 3'
+            };
+            
+            document.getElementById('roomName').textContent = roomNames[currentRoom];
+            document.getElementById('currentCharacter').textContent = currentPlayerName;
+            document.getElementById('playerCount').textContent = '?/?';
+            
+            initializeGame();
+            goToScreen(3);
+        }
+        
+        function clearSavedSession() {
+            localStorage.removeItem('escapeRoom');
+        }
+        
+        // ================= SISTEMA DI GIOCO =================
+        
+        function initializeGame() {
+            listenToRoomMessages();
+            updatePresence();
+            listenToProgress();
+            
+            database.ref(`responses/room${currentRoom}/${Date.now()}`).set({
+                text: `${currentPlayerName} si è unito alla stanza`,
+                character: currentPlayerName,
+                time: new Date().toLocaleTimeString('it-IT', {hour: '2-digit', minute:'2-digit'})
+            });
+        }
+        
+        function listenToRoomMessages() {
+            database.ref(`messages/room${currentRoom}`).on('child_added', (snapshot) => {
+                const data = snapshot.val();
+                
+                // CONTROLLO: Se è il messaggio di pulizia chat
+                if (data.type === 'chat-cleared') {
+                    // 1. SVUOTA COMPLETAMENTE LA CHAT VISIBILE
+                    const chatContainer = document.getElementById('chatContainer');
+                    chatContainer.innerHTML = '';
+                    
+                    // 2. Aggiungi SOLO il messaggio di sistema (usa data.text)
+                    addMessageToChat(data.text, 'system');
+                } 
+                // Se è un messaggio normale
+                else {
+                    addMessageToChat(data.text, data.from === 'master' ? 'master' : 'system');
+                }
+                
+                playSound('receive');
+            });
+        }
+        
+        function sendMessage() {
+            const messageInput = document.getElementById('chatInput');
+            const codeInput = document.getElementById('codeInput');
+            const message = messageInput.value.trim();
+            const code = codeInput.value.trim();
+            
+            if (!message && !code) {
+                showNotification('Scrivi un messaggio o inserisci un codice!', 'error');
+                return;
+            }
+            
+            // Se c'è un codice, gestiscilo SEPARATAMENTE
+            if (code) {
+                const codeResult = handleCodeSubmission(code);
+                
+                // Se il codice è ERRATO, non fare altro
+                if (codeResult === 'error') {
+                    codeInput.value = ''; // Pulisci il campo
+                    return; // Esci dalla funzione
+                }
+                
+                // Se il codice è CORRETTO, non inviarlo nella chat
+                // La barra del progresso è già stata aggiornata in handleCodeSubmission
+                codeInput.value = ''; // Pulisci il campo
+            }
+            
+            // Invia solo il messaggio di testo (non il codice)
+            if (message) {
+                // 1. Mostra il messaggio nella chat LOCALE del giocatore
+                addMessageToChat(message, 'team');
+                
+                // 2. Invia al Game Master
+                database.ref(`responses/room${currentRoom}/${Date.now()}`).set({
+                    text: message,
+                    character: currentPlayerName,
+                    time: new Date().toLocaleTimeString('it-IT', {hour: '2-digit', minute:'2-digit'})
+                });
+            }
+            
+            messageInput.value = '';
+            
+            if (message) {
+                playSound('send');
+                showNotification('Messaggio inviato al Game Master', 'success');
+            }
+        }
+        
+        function handleCodeSubmission(code) {
+            const normalizedCode = code.trim().toUpperCase();
+            
+            // OTTIENI LA LISTA DI CODICI CORRETTA PER LA STANZA CORRENTE
+            let validCodesForRoom = [];
+            let maxCodes = 0;
+            
+            switch(currentRoom) {
+                case 1:
+                    validCodesForRoom = validCodesStanza1;
+                    maxCodes = 4;
+                    break;
+                case 2:
+                    validCodesForRoom = validCodesStanza2;
+                    maxCodes = 5;
+                    break;
+                case 3:
+                    validCodesForRoom = validCodesStanza3;
+                    maxCodes = 4;
+                    break;
+            }
+            
+            // Controlla a che punto siamo nella sequenza
+            const expectedIndex = solvedCodes; // 0 = primo codice, 1 = secondo, ecc.
+            
+            if (expectedIndex >= maxCodes) {
+                showNotification('Hai già inserito tutti i codici!', 'warning');
+                playSound('receive');
+                return 'complete';
+            }
+            
+            // Ottieni il codice atteso in questo momento
+            const expectedCode = validCodesForRoom[expectedIndex];
+            
+            // CONTROLLO SEQUENZIALE PER TUTTE LE STANZE
+            let isCorrect = false;
+            
+            // Logica di controllo per la Stanza 2 (216 km/h) - QUARTO CODICE
+            if (currentRoom === 2 && expectedIndex === 3) { // Quarto codice (indice 3)
+                const normalizedForComparison = normalizedCode.replace(/\s+/g, '').replace(/KM\/H/gi, 'KM/H');
+                const expectedNormalized = expectedCode.toUpperCase().replace(/\s+/g, '').replace(/KM\/H/gi, 'KM/H');
+                
+                if (normalizedForComparison === expectedNormalized || normalizedForComparison === '216') {
+                    isCorrect = true;
+                }
+            } 
+            // Per tutte le altre stanze e codici
+            else {
+                if (normalizedCode === expectedCode.toUpperCase()) {
+                    isCorrect = true;
+                }
+            }
+            
+            if (isCorrect) {
+                // CODICE CORRETTO E IN SEQUENZA
+                solvedCodes++;
+                validatedCodes.push(normalizedCode);
+                updateProgress();
+                
+                // Invia notifica specifica per il codice corretto AL GAME MASTER
+                database.ref(`validatedCodes/room${currentRoom}`).push().set({
+                    code: normalizedCode,
+                    sequence: expectedIndex + 1, // 1-based per leggibilità
+                    time: new Date().toLocaleTimeString('it-IT', {hour: '2-digit', minute:'2-digit'}),
+                    player: currentPlayerName,
+                    progress: `${solvedCodes}/${maxCodes}`,
+                    type: 'codice-corretto-sequenziale'
+                });
+                
+                // Messaggio GENERICO senza rivelare il codice
+                showNotification(`✅ Codice ${expectedIndex + 1}/${maxCodes} ACCETTATO! Progresso: ${solvedCodes}/${maxCodes}`, 'success');
+                playSound('victory');
+                
+                // AGGIORNA IL PROGRESSO NEL DATABASE PER IL GAME MASTER
+                database.ref(`progress/room${currentRoom}`).set(solvedCodes);
+                
+                // Se è l'ultimo codice, invia un messaggio speciale
+                if (solvedCodes === maxCodes) {
+                    setTimeout(() => {
+                        addMessageToChat('🎉 HAI COMPLETATO TUTTI I CODICI! Ora attendi istruzioni dal Game Master.', 'system');
+                    }, 1000);
+                }
+                
+                return 'success';
+                
+            } else {
+                // CODICE ERRATO - MESSAGGIO GENERICO
+                showNotification('❌ Codice non corrisponde alla soluzione per questo enigma!', 'error');
+                playSound('error');
+                return 'error';
+            }
+        }
+        
+        function requestHint() {
+            const hintMessage = `Richiesta di aiuto`;
+            
+            database.ref(`responses/room${currentRoom}/${Date.now()}`).set({
+                text: hintMessage,
+                character: currentPlayerName,
+                time: new Date().toLocaleTimeString('it-IT', {hour: '2-digit', minute:'2-digit'}),
+                type: 'hint-request'
+            });
+            
+            showNotification('Richiesta aiuto inviata!', 'success');
+            playSound('hint-request');
+        }
+        
+        function updateProgress() {
+            // Determina il numero massimo di codici per questa stanza
+            let maxCodes = 4;
+            if (currentRoom === 2) {
+                maxCodes = 5;
+            }
+            
+            // Limita a massimo codici
+            if (solvedCodes > maxCodes) solvedCodes = maxCodes;
+            
+            const progress = (solvedCodes / maxCodes) * 100;
+            document.getElementById('progressBar').style.width = `${progress}%`;
+            
+            // Mostra testo
+            document.getElementById('progressText').textContent = `${solvedCodes}/${maxCodes}`;
+            
+            if (solvedCodes >= maxCodes) {
+                showNotification('🎉 Tutti i codici trovati!', 'success');
+                playSound('victory');
+            }
+        }
+        
+        function listenToProgress() {
+            database.ref(`progress/room${currentRoom}`).on('value', (snapshot) => {
+                const codesFromDB = snapshot.val() || 0;
+                
+                // Per tutte le stanze, usa il conteggio dal database
+                solvedCodes = codesFromDB;
+                updateProgress();
+            });
+        }
+        
+        function updatePresence() {
+            setInterval(() => {
+                database.ref(`status/room${currentRoom}/${Date.now()}`).set({
+                    active: true,
+                    character: currentPlayerName,
+                    time: new Date().toLocaleTimeString()
+                });
+            }, 30000);
+        }
+        
+        // ================= SISTEMA DI VOTAZIONE =================
+        
+        function listenForVoting() {
+            // Status della votazione
+            database.ref('voting/status').on('value', (snapshot) => {
+                if (snapshot.exists()) {
+                    const data = snapshot.val();
+                    
+                    if (data.active && !votingActive) {
+                        startVotingSession(data);
+                    } else if (!data.active && votingActive) {
+                        // SE C'È UN RISULTATO DA MOSTRARE
+                        if (data.phase === 'results' || data.showResult) {
+                            // Mantieni aperta la modal ma mostra il risultato
+                            showVotingResult(data);
+                        } else {
+                            // Altrimenti chiudi tutto e torna alla stanza
+                            endVotingSession();
+                        }
+                    }
+                    
+                    // Aggiorna fase
+                    if (votingActive && data.phase && data.phase !== votingPhase) {
+                        setVotingPhase(data.phase);
+                    }
+                    
+                    // Aggiorna timer se fornito dal master
+                    if (data.time && votingActive) {
+                        votingTime = data.time;
+                        document.getElementById('votingTimerLarge').textContent = formatTime(votingTime);
+                    }
+                }
+            });
+            
+            // Chat globale
+            database.ref('voting/globalChat').on('child_added', (snapshot) => {
+                if (votingActive) {
+                    const data = snapshot.val();
+                    
+                    // CONTROLLO: Verifica se questo messaggio è già stato visualizzato
+                    // Usa un array globale per tracciare i messaggi già mostrati
+                    if (!window.processedGlobalMessages) {
+                        window.processedGlobalMessages = {};
+                    }
+                    
+                    const messageId = snapshot.key;
+                    
+                    // Se non abbiamo già processato questo messaggio
+                    if (!window.processedGlobalMessages[messageId]) {
+                        window.processedGlobalMessages[messageId] = true;
+                        
+                        // Aggiungi solo se non è già presente nella chat
+                        const existingMessage = Array.from(document.querySelectorAll('#globalMessages .global-message')).find(msg => {
+                            return msg.textContent.includes(data.text) && msg.textContent.includes(data.from);
+                        });
+                        
+                        if (!existingMessage) {
+                            addGlobalMessage(data.text, data.from, data.room || 0);
+                        }
+                    }
+                }
+            });
+        }
+        
+        function startVotingSession(votingData) {
+            votingActive = true;
+            votingPhase = votingData.phase || 'alert';
+            votingTime = votingData.time || 10;
+            selectedVote = null;
+            hasVoted = false;
+            
+            // Inizializza l'array dei messaggi processati per questa sessione
+            if (!window.processedGlobalMessages) {
+                window.processedGlobalMessages = {};
+            }
+            
+            // NON reset del display chat - mantieni i messaggi precedenti
+            // document.getElementById('globalMessages').innerHTML = '';
+            
+            // Mostra modal
+            document.getElementById('votingModal').classList.add('active');
+            setVotingPhase(votingPhase);
+            
+            // Inizia timer
+            if (votingInterval) clearInterval(votingInterval);
+            votingInterval = setInterval(updateVotingTimer, 1000);
+            
+            // Effetti
+            playSound('voting-start');
+            vibrate([500, 200, 500]);
+        }
+        
+        function setVotingPhase(phase) {
+            votingPhase = phase;
+            
+            // Nascondi tutto
+            document.getElementById('votingAlert').style.display = 'none';
+            document.getElementById('globalChatContainer').style.display = 'none';
+            document.getElementById('globalChatInputArea').style.display = 'none';
+            document.getElementById('votingCharactersContainer').style.display = 'none';
+            document.getElementById('discussionTimer').style.display = 'none'; // NASCONDI TIMER DI DEFAULT
+            
+            // Mostra fase corretta
+            switch(phase) {
+                case 'alert':
+                    document.getElementById('votingAlert').style.display = 'block';
+                    // Resetta timer visuale
+                    votingTime = 10;
+                    document.getElementById('votingTimerLarge').textContent = formatTime(votingTime);
+                    document.getElementById('votingTimerLarge').style.color = '#00ff00';
+                    break;
+                    
+                case 'discussion':
+                    document.getElementById('discussionTimer').style.display = 'block'; // MOSTRA TIMER
+                    document.getElementById('globalChatContainer').style.display = 'flex';
+                    document.getElementById('globalChatInputArea').style.display = 'flex';
+                    votingTime = 240; // 4 minuti
+                    document.getElementById('discussionTime').textContent = formatTime(votingTime); // Aggiorna timer
+                    document.getElementById('votingTimerLarge').textContent = formatTime(votingTime);
+                    
+                    // SOLO UN MESSAGGIO CHIARO E DIRETTO - non ripetere
+                    const existingMessages = document.querySelectorAll('#globalMessages .global-message.master');
+                    const hasDiscussionMessage = Array.from(existingMessages).some(msg => 
+                        msg.textContent.includes('Fase di discussione') || 
+                        msg.textContent.includes('Parlate con le altre squadre')
+                    );
+                    
+                    if (!hasDiscussionMessage) {
+                        addGlobalMessage("Fase di discussione: Parlate con le altre squadre per decidere chi eliminare! (4 minuti)", "MASTER", 0);
+                    }
+                    break;
+                    
+                case 'voting':
+                    document.getElementById('globalChatContainer').style.display = 'none';
+                    document.getElementById('globalChatInputArea').style.display = 'none';
+                    document.getElementById('votingCharactersContainer').style.display = 'flex';
+                    votingTime = 60;
+                    document.getElementById('votingTimerLarge').textContent = formatTime(votingTime);
+                    loadCharactersForVoting();
+                    
+                    // SOLO UN MESSAGGIO CHIARO E DIRETTO - non ripetere
+                    const hasVotingMessage = Array.from(document.querySelectorAll('#globalMessages .global-message.master')).some(msg => 
+                        msg.textContent.includes('Fase di votazione') || 
+                        msg.textContent.includes('Ora votate chi eliminare')
+                    );
+                    
+                    if (!hasVotingMessage) {
+                        addGlobalMessage("Fase di votazione: Ora votate chi eliminare! (1 squadra = 1 voto)", "MASTER", 0);
+                    }
+                    break;
+            }
+            
+            // Aggiorna timer display
+            document.getElementById('votingTimerLarge').textContent = formatTime(votingTime);
+        }
+        
+        function updateVotingTimer() {
+            if (votingTime > 0) {
+                votingTime--;
+                document.getElementById('votingTimerLarge').textContent = formatTime(votingTime);
+                if (votingPhase === 'discussion') {
+                    document.getElementById('discussionTime').textContent = formatTime(votingTime);
+                }
+                
+                // Cambia colore quando il tempo sta per scadere
+                if (votingTime <= 10) {
+                    document.getElementById('votingTimerLarge').style.color = '#ff4444';
+                    document.getElementById('votingTimerLarge').style.animation = 'pulse 1s infinite';
+                }
+            } else {
+                clearInterval(votingInterval);
+                document.getElementById('votingTimerLarge').textContent = '00:00';
+                document.getElementById('votingTimerLarge').style.color = '#ff0000';
+                document.getElementById('votingTimerLarge').style.animation = 'none';
+                
+                // Se siamo in fase voting e non abbiamo votato, forza il voto
+                if (votingPhase === 'voting' && selectedVote && !hasVoted) {
+                    submitVote();
+                }
+            }
+        }
+        
+        function showVotingResult(votingData) {
+            // Chiudi la modal di votazione
+            document.getElementById('votingModal').classList.remove('active');
+            votingActive = false;
+            clearInterval(votingInterval);
+            
+            // Ottieni elementi della schermata risultato
+            const resultScreen = document.getElementById('screen2');
+            const resultIcon = document.querySelector('.result-icon');
+            const resultTitle = document.querySelector('.result-title');
+            const resultCharacter = document.getElementById('resultCharacter');
+            const resultVotes = document.getElementById('resultVotes');
+            const resultMessage = document.getElementById('resultMessage');
+            
+            // Reset classi
+            resultScreen.classList.remove('tie', 'eliminated');
+            
+            // SE C'È UN PAREGGIO (nessun eliminato)
+            if (votingData.tie || !votingData.eliminated) {
+                // IMPOSTA GRAFICA PAREGGIO
+                resultScreen.classList.add('tie');
+                resultIcon.textContent = '🤝';
+                resultTitle.textContent = 'PAREGGIO!';
+                resultCharacter.textContent = "NESSUN ELIMINATO";
+                resultVotes.textContent = votingData.message || "Votazione terminata in pareggio";
+                resultMessage.textContent = "Tutti i personaggi in gara sono salvi!";
+                
+                // Vai alla schermata di risultato
+                goToScreen(2);
+                
+                // Suono e vibrazione per pareggio
+                playSound('tie');
+                vibrate([300, 200, 300]);
+                
+                // Torna automaticamente al gioco dopo 5 secondi
+                setTimeout(() => {
+                    goToScreen(3);
+                    // Aggiungi messaggio nella chat della stanza
+                    addMessageToChat(`🤝 VOTAZIONE PARI! ${votingData.message || "Nessun personaggio eliminato."}`, 'system');
+                }, 5000);
+                
+                return;
+            }
+            
+            // ALTRIMENTI: Gestione eliminazione normale
+            const lastElimination = eliminatedCharacters[eliminatedCharacters.length - 1];
+            const eliminatedChar = allCharacters.find(c => c.id === lastElimination);
+            
+            if (eliminatedChar && votingData.eliminated) {
+                // IMPOSTA GRAFICA ELIMINAZIONE
+                resultScreen.classList.add('eliminated');
+                resultIcon.textContent = '💀';
+                resultTitle.textContent = 'PERSONAGGIO ELIMINATO';
+                resultCharacter.textContent = eliminatedChar.name;
+                resultVotes.textContent = `${votingData.votes || 0} voti`;
+                resultMessage.textContent = `È stato eliminato dalla votazione.`;
+                
+                // Vai alla schermata di risultato
+                goToScreen(2);
+                
+                // Suono e vibrazione per eliminazione
+                playSound('elimination');
+                vibrate([500, 200, 500]);
+                
+                // Torna automaticamente al gioco dopo 5 secondi
+                setTimeout(() => {
+                    goToScreen(3);
+                    // Aggiungi messaggio nella chat della stanza
+                    addMessageToChat(`${eliminatedChar.name} è stato eliminato con ${votingData.votes || 0} voti.`, 'system');
+                }, 5000);
+            } else {
+                // Se non c'è eliminazione, chiudi semplicemente e torna alla stanza
+                endVotingSession();
+            }
+        }
+        
+        function formatTime(seconds) {
+            const min = Math.floor(seconds / 60);
+            const sec = seconds % 60;
+            return `${min.toString().padStart(2, '0')}:${sec.toString().padStart(2, '0')}`;
+        }
+        
+        function sendGlobalMessage() {
+            const input = document.getElementById('globalChatInput');
+            const message = input.value.trim();
+            
+            if (!message) {
+                showNotification('Scrivi un messaggio!', 'error');
+                return;
+            }
+            
+            // Invia alla chat globale Firebase
+            database.ref(`voting/globalChat/${Date.now()}`).set({
+                text: message,
+                from: currentPlayerName,
+                room: currentRoom,
+                time: new Date().toLocaleTimeString('it-IT', {hour: '2-digit', minute:'2-digit'})
+            });
+            
+            input.value = '';
+            playSound('send');
+        }
+        
+        function addGlobalMessage(text, sender, room) {
+            const container = document.getElementById('globalMessages');
+            const isYou = sender === currentPlayerName;
+            const isMaster = sender === 'MASTER';
+            const roomColor = room === 1 ? '#ff4444' : room === 2 ? '#4488ff' : '#ffaa00';
+            
+            const messageDiv = document.createElement('div');
+            
+            if (isMaster) {
+                messageDiv.className = 'global-message master';
+                messageDiv.innerHTML = `
+                    <div style="font-weight: bold; color: #00ff00">👑 MASTER:</div>
+                    <div>${text}</div>
+                `;
+            } else if (isYou) {
+                messageDiv.className = 'global-message you';
+                messageDiv.innerHTML = `
+                    <div style="font-weight: bold; color: ${roomColor}">👤 ${currentPlayerName}:</div>
+                    <div>${text}</div>
+                `;
+            } else {
+                messageDiv.className = 'global-message other';
+                messageDiv.innerHTML = `
+                    <div style="font-weight: bold; color: ${roomColor}">Squadra ${room}:</div>
+                    <div>${text}</div>
+                `;
+            }
+            
+            container.appendChild(messageDiv);
+            container.scrollTop = container.scrollHeight;
+            
+            // Mantieni solo gli ultimi 50 messaggi
+            const allMessages = container.querySelectorAll('.global-message');
+            if (allMessages.length > 50) {
+                allMessages[0].remove();
+            }
+        }
+        
+        function loadCharactersForVoting() {
+            const container = document.getElementById('votingCharactersGrid');
+            container.innerHTML = '';
+            
+            // Mostra solo personaggi attivi (non eliminati)
+            const activeCharacters = allCharacters.filter(char => char.active && !eliminatedCharacters.includes(char.id));
+            
+            if (activeCharacters.length === 0) {
+                container.innerHTML = '<div style="text-align: center; color: #888; padding: 40px;">Nessun personaggio disponibile per la votazione</div>';
+                return;
+            }
+            
+            activeCharacters.forEach(character => {
+                const card = document.createElement('div');
+                card.className = `voting-character-card`;
+                card.dataset.character = character.id;
+                card.onclick = () => selectCharacterForVoting(character.id);
+                
+                card.innerHTML = `
+                    <div class="voting-character-avatar">${character.emoji}</div>
+                    <div class="voting-character-name">${character.name}</div>
+                    <div style="font-size: 0.8rem; color: #888; margin-top: 5px;">Stanza ${character.room}</div>
+                `;
+                
+                container.appendChild(card);
+            });
+            
+            document.getElementById('voteSubmitBtn').disabled = true;
+            document.getElementById('voteSubmitBtn').textContent = '🗳️ CONFERMA VOTO';
+            selectedVote = null;
+            hasVoted = false;
+        }
+        
+        function selectCharacterForVoting(characterId) {
+            if (hasVoted) return;
+            
+            // Deseleziona tutti
+            document.querySelectorAll('#votingCharactersGrid .voting-character-card').forEach(card => {
+                card.classList.remove('selected');
+            });
+            
+            // Seleziona questo
+            const card = document.querySelector(`[data-character="${characterId}"]`);
+            if (card) {
+                card.classList.add('selected');
+                selectedVote = characterId;
+                document.getElementById('voteSubmitBtn').disabled = false;
+                document.getElementById('voteSubmitBtn').style.background = 'linear-gradient(135deg, #00aa00, #008800)';
+                
+                playSound('click');
+                vibrate([50]);
+            }
+        }
+        
+        function submitVote() {
+            if (!selectedVote || hasVoted) {
+                showNotification('Seleziona un personaggio prima di votare!', 'error');
+                return;
+            }
+            
+            const character = allCharacters.find(c => c.id === selectedVote);
+            
+            // PRIMA: Rimuovi eventuale voto precedente della stessa squadra
+            database.ref('voting/votes').orderByChild('voter').equalTo(currentPlayerName).once('value')
+                .then(snapshot => {
+                    if (snapshot.exists()) {
+                        // Rimuovi il voto precedente
+                        snapshot.forEach(child => {
+                            child.ref.remove();
+                        });
+                        
+                        // Invia notifica di cambio voto
+                        database.ref(`voting/globalChat/${Date.now()}`).set({
+                            text: `La ${currentPlayerName} ha cambiato il suo voto!`,
+                            from: 'SYSTEM',
+                            room: currentRoom,
+                            time: new Date().toLocaleTimeString('it-IT', {hour: '2-digit', minute:'2-digit'})
+                        });
+                    }
+                    
+                    // POI: Invia il nuovo voto
+                    database.ref(`voting/votes/${Date.now()}`).set({
+                        vote: selectedVote,
+                        voter: currentPlayerName,
+                        room: currentRoom,
+                        time: Date.now(),
+                        characterName: character.name,
+                        type: 'squadra-voto' // Indica che è un voto di squadra
+                    });
+                    
+                    document.getElementById('voteSubmitBtn').disabled = true;
+                    document.getElementById('voteSubmitBtn').textContent = '✅ VOTO INVIATO (Squadra)';
+                    document.getElementById('voteSubmitBtn').style.background = 'linear-gradient(135deg, #555, #333)';
+                    
+                    showNotification(`Hai votato per eliminare ${character.name} (1 voto per la tua squadra)`, 'success');
+                    playSound('vote');
+                    hasVoted = true;
+                    
+                    // Disabilita ulteriori click
+                    document.querySelectorAll('#votingCharactersGrid .voting-character-card').forEach(card => {
+                        card.style.pointerEvents = 'none';
+                    });
+                });
+        }
+        
+        function endVotingSession() {
+            document.getElementById('votingModal').classList.remove('active');
+            votingActive = false;
+            clearInterval(votingInterval);
+            showNotification('Votazione terminata', 'success');
+            playSound('alert');
+            
+            // TORNA IMMEDIATAMENTE ALLA STANZA DI APPARTENENZA
+            goToScreen(3);
+            
+            // Aggiungi messaggio nella chat della stanza
+            addMessageToChat('La votazione è terminata. Tornate a cercare indizi nella vostra stanza!', 'system');
+        }
+        
+        // ================= SISTEMA ELIMINAZIONI =================
+        
+        function listenForEliminations() {
+            database.ref('eliminations').on('child_added', (snapshot) => {
+                const data = snapshot.val();
+                showEliminationResult(data);
+            });
+        }
+        
+        function loadEliminatedCharacters() {
+            database.ref('eliminated').on('value', (snapshot) => {
+                if (snapshot.exists()) {
+                    const eliminatedData = snapshot.val();
+                    eliminatedCharacters = Object.keys(eliminatedData);
+                    
+                    // Aggiorna lo stato dei personaggi
+                    allCharacters = allCharacters.map(char => ({
+                        ...char,
+                        active: !eliminatedCharacters.includes(char.id)
+                    }));
+                    
+                    // Se c'è una votazione attiva, ricarica i personaggi
+                    if (votingActive && votingPhase === 'voting') {
+                        loadCharactersForVoting();
+                    }
+                }
+            });
+        }
+        
+        function showEliminationResult(data) {
+            // Aggiorna la lista dei personaggi eliminati
+            if (!eliminatedCharacters.includes(data.characterId)) {
+                eliminatedCharacters.push(data.characterId);
+            }
+            
+            // Aggiorna lo stato dei personaggi
+            allCharacters = allCharacters.map(char => ({
+                ...char,
+                active: char.id !== data.characterId
+            }));
+            
+            // Ottieni elementi della schermata risultato
+            const resultScreen = document.getElementById('screen2');
+            const resultIcon = document.querySelector('.result-icon');
+            const resultTitle = document.querySelector('.result-title');
+            const resultCharacter = document.getElementById('resultCharacter');
+            const resultVotes = document.getElementById('resultVotes');
+            const resultMessage = document.getElementById('resultMessage');
+            
+            // Reset classi
+            resultScreen.classList.remove('tie', 'eliminated');
+            
+            // IMPOSTA GRAFICA ELIMINAZIONE
+            resultScreen.classList.add('eliminated');
+            resultIcon.textContent = '💀';
+            resultTitle.textContent = 'PERSONAGGIO ELIMINATO';
+            resultCharacter.textContent = data.characterName;
+            resultVotes.textContent = `${data.votes} voti`;
+            resultMessage.textContent = "È stato eliminato dalla votazione.";
+            
+            // Vai alla schermata di risultato
+            goToScreen(2);
+            
+            // Suono e vibrazione per eliminazione
+            playSound('elimination');
+            vibrate([500, 200, 500]);
+            
+            // Torna automaticamente al gioco dopo 5 secondi
+            setTimeout(() => {
+                goToScreen(3);
+                // Aggiungi messaggio nella chat della stanza
+                addMessageToChat(`${data.characterName} è stato eliminato con ${data.votes} voti.`, 'system');
+            }, 5000);
+        }
+        
+        // ================= COMANDI RITORNO STANZA =================
+        
+        function listenForReturnCommands() {
+            database.ref('commands/returnToRoom').on('value', (snapshot) => {
+                if (snapshot.exists()) {
+                    const data = snapshot.val();
+                    if (data.active && currentRoom) {
+                        // Forza il ritorno alla stanza corrente
+                        if (votingActive) {
+                            endVotingSession();
+                        }
+                        
+                        // Mostra notifica
+                        showNotification('Tornate alla vostra stanza!', 'success');
+                        
+                        // Aggiungi messaggio nella chat
+                        addMessageToChat('Tornate a cercare indizi nella vostra stanza!', 'system');
+                        
+                        // Rimuovi il comando
+                        setTimeout(() => {
+                            database.ref('commands/returnToRoom').remove();
+                        }, 1000);
+                    }
+                }
+            });
+        }
+        
+        // ================= FUNZIONI AUSILIARIE =================
+        
+        function updateTimer() {
+            if (gameTime > 0) {
+                gameTime--;
+                const min = Math.floor(gameTime / 60);
+                const sec = gameTime % 60;
+                document.getElementById('timer').textContent = 
+                    `${min.toString().padStart(2, '0')}:${sec.toString().padStart(2, '0')}`;
+            } else {
+                addMessageToChat('Tempo scaduto! Il gioco è terminato.', 'system');
+                showNotification('Tempo scaduto!', 'error');
+            }
+        }
+        
+        function addMessageToChat(text, type) {
+            const container = document.getElementById('chatContainer');
+            const messageDiv = document.createElement('div');
+            
+            messageDiv.className = `message ${type}`;
+            messageDiv.innerHTML = `
+                <div class="message-header">
+                    <span>${type === 'master' ? '👑 MASTER' : type === 'team' ? '👤 TU' : '⚠️ SISTEMA'}</span>
+                    <span class="message-time">${new Date().toLocaleTimeString('it-IT', {hour: '2-digit', minute:'2-digit'})}</span>
+                </div>
+                <div class="message-content" style="white-space: pre-wrap; word-wrap: break-word;">${text}</div>
+            `;
+            
+            container.appendChild(messageDiv);
+            
+            // CORREZIONE: Aspetta che il DOM sia aggiornato prima di scorrere
+            setTimeout(() => {
+                container.scrollTop = container.scrollHeight;
+            }, 0);
+        }
+        
+        function showNotification(message, type = 'info') {
+            const notification = document.getElementById('notification');
+            const icon = document.getElementById('notificationIcon');
+            const title = document.getElementById('notificationTitle');
+            const msg = document.getElementById('notificationMessage');
+            
+            let gradient = '';
+            let emoji = '🔔';
+            
+            switch(type) {
+                case 'error':
+                    gradient = 'linear-gradient(135deg, #ff4444, #8b0000)';
+                    emoji = '⚠️';
+                    title.textContent = 'Attenzione';
+                    break;
+                case 'success':
+                    gradient = 'linear-gradient(135deg, #00aa00, #008800)';
+                    emoji = '✅';
+                    title.textContent = 'Successo';
+                    break;
+                case 'alert':
+                    gradient = 'linear-gradient(135deg, #ffaa00, #cc8800)';
+                    emoji = '🚨';
+                    title.textContent = 'Avviso';
+                    break;
+                default:
+                    gradient = 'linear-gradient(135deg, #4488ff, #0044cc)';
+                    emoji = 'ℹ️';
+                    title.textContent = 'Informazione';
+            }
+            
+            notification.style.background = gradient;
+            icon.textContent = emoji;
+            msg.textContent = message;
+            
+            notification.classList.add('show');
+            
+            setTimeout(() => {
+                notification.classList.remove('show');
+            }, 3000);
+        }
+        
+        function playSound(type) {
+            const audio = new Audio();
+            const sounds = {
+                'click': 'https://assets.mixkit.co/sfx/preview/mixkit-select-click-1109.mp3',
+                'send': 'https://assets.mixkit.co/sfx/preview/mixkit-magic-sparkles-300.mp3',
+                'receive': 'https://assets.mixkit.co/sfx/preview/mixkit-correct-answer-tone-2870.mp3',
+                'hint-request': 'https://assets.mixkit.co/sfx/preview/mixkit-winning-chimes-2015.mp3',
+                'voting-start': 'https://assets.mixkit.co/sfx/preview/mixkit-game-show-intro-331.mp3',
+                'vote': 'https://assets.mixkit.co/sfx/preview/mixkit-unlock-game-notification-253.mp3',
+                'victory': 'https://assets.mixkit.co/sfx/preview/mixkit-winning-trumpet-2018.mp3',
+                'alert': 'https://assets.mixkit.co/sfx/preview/mixkit-warning-alarm-1006.mp3',
+                'elimination': 'https://assets.mixkit.co/sfx/preview/mixkit-cinematic-bomb-explosion-2794.mp3',
+                'error': 'https://assets.mixkit.co/sfx/preview/mixkit-wrong-answer-fail-notification-946.mp3',
+                'tie': 'https://assets.mixkit.co/sfx/preview/mixkit-game-show-suspense-waiting-667.mp3'
+            };
+            
+            if (sounds[type]) {
+                audio.src = sounds[type];
+                audio.volume = 0.3;
+                audio.play().catch(e => console.log("Audio non supportato"));
+            }
+        }
+        
+        function vibrate(pattern = [200]) {
+            if (navigator.vibrate) {
+                navigator.vibrate(pattern);
+            }
+        }
+        
+        window.addEventListener('beforeunload', (e) => {
+            if (currentRoom) {
+                e.preventDefault();
+                e.returnValue = 'Stai per lasciare la partita. Sei sicuro?';
+            }
+        });
+    </script>
+</body>
+</html>
